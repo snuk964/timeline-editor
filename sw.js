@@ -1,6 +1,6 @@
 // Case Timeline Editor offline cache. A new version of the editor changes this file, which makes
 // the app fetch the update in the background; it's used from the next launch.
-const CACHE = "cte-44e9f5c0f324";
+const CACHE = "cte-5ba0d3ff8e52";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys()
