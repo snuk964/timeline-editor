@@ -288,7 +288,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   .xrow input{height:28px;padding:0 8px;border:1px solid var(--line);border-radius:var(--r-ctl);font-size:13px}
 
   /* Dialogs */
-  .modal{position:fixed;inset:0;background:rgba(19,26,36,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .modal{position:fixed;inset:0;background:rgba(19,26,36,.55);display:none;align-items:center;justify-content:center;z-index:50;padding:16px;padding-top:max(16px, env(safe-area-inset-top))}
   .modal.on{display:flex}
   .dlg{background:var(--panel);border-radius:var(--r-dlg);max-width:560px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 12px 40px rgba(19,26,36,.22)}
   .dlg.wide{max-width:1100px}
@@ -305,7 +305,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   /* Preview and appearance */
   #pv{position:fixed;inset:0;background:#fff;z-index:40;display:none;flex-direction:column}
   #pv.on{display:flex}
-  #pv .bar{display:flex;gap:8px;align-items:center;height:48px;padding:0 12px;background:var(--night);color:#fff}
+  #pv .bar{display:flex;gap:8px;align-items:center;height:calc(48px + env(safe-area-inset-top));box-sizing:border-box;padding:env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));background:var(--night);color:#fff}
   #pv .bar b{flex:1;font-weight:500}
   #pvFrame{flex:1;border:0;width:100%;min-width:0;height:100%}
   .pvBody{flex:1;display:flex;min-height:0}
@@ -366,7 +366,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     #lookPanel{width:100%;position:absolute;bottom:0;height:50%}
   }
   /* in-editor source viewer (iPad) */
-  .srcview{position:fixed;inset:0;z-index:85;display:none;flex-direction:column;padding:16px;background:rgba(15,20,30,.82)}
+  .srcview{position:fixed;inset:0;z-index:85;display:none;flex-direction:column;padding:16px;padding-top:max(16px, env(safe-area-inset-top));background:rgba(15,20,30,.82)}
   .srcview.on{display:flex}
   .srcview .sv-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-radius:12px 12px 0 0}
   .srcview .sv-bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
@@ -2229,7 +2229,7 @@ function pdfPages(url, box){
 /* slides: on iPad a PDF frame becomes a document card (no pinch or scroll fighting the slide swipe); tapping opens the viewer */
 var URLKEY={};
 function cardCss(){ if(document.getElementById("tl-pdfcard-css")) return; var c=document.createElement("style"); c.id="tl-pdfcard-css"; c.textContent=
-  ".tl-pdfcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;min-height:220px;box-sizing:border-box;padding:24px;background:#f3f5f8;border:1px solid #dde2e9;border-radius:10px;cursor:pointer;font-family:Arial,sans-serif;color:#1d2433;text-align:center}"+
+  ".tl-pdfcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;min-height:220px;touch-action:manipulation;box-sizing:border-box;padding:24px;background:#f3f5f8;border:1px solid #dde2e9;border-radius:10px;cursor:pointer;font-family:Arial,sans-serif;color:#1d2433;text-align:center}"+
   ".tl-pdfcard svg{width:56px;height:56px}.tl-pdfcard b{font-size:15px;max-width:90%;overflow-wrap:anywhere}.tl-pdfcard span{font-size:13px;color:#6b7385}"+
   ".tl-pdfcard em{font-style:normal;margin-top:4px;padding:8px 16px;border-radius:6px;background:#1f4e79;color:#fff;font-size:14px;font-weight:600}";
   document.head.appendChild(c); }
@@ -2242,7 +2242,16 @@ if(IOS) new MutationObserver(function(ms){ ms.forEach(function(m){ [].forEach.ca
     d.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="#1f4e79" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg><b></b><span>PDF</span><em>Open exhibit</em>';
     d.querySelector("b").textContent=name;
     var lib=pdfLib(); if(lib) fetch(src).then(function(r){return r.arrayBuffer();}).then(function(b){return lib.getDocument({data:new Uint8Array(b),isEvalSupported:false}).promise;}).then(function(doc){ d.querySelector("span").textContent="PDF, "+doc.numPages+(doc.numPages===1?" page":" pages"); doc.destroy(); }).catch(function(){});
-    d.onclick=function(e){ e.preventDefault(); e.stopPropagation(); show(name,src,"pdf",src); };
+    /* the slide swipe listens for touches on the slide; keep the card's touches to itself and treat a still finger as a tap */
+    var sx=0, sy=0, moved=false, last=0;
+    function open(){ var now=Date.now(); if(now-last<600) return; last=now; show(name,src,"pdf",src); }
+    d.addEventListener("touchstart",function(e){ e.stopPropagation(); var t=e.touches[0]; sx=t.clientX; sy=t.clientY; moved=false; },{passive:true});
+    d.addEventListener("touchmove",function(e){ e.stopPropagation(); var t=e.touches[0]; if(Math.abs(t.clientX-sx)>10||Math.abs(t.clientY-sy)>10) moved=true; },{passive:true});
+    d.addEventListener("touchend",function(e){ e.stopPropagation(); if(!moved){ e.preventDefault(); open(); } });
+    ["pointerdown","pointerup","mousedown","mouseup"].forEach(function(ev){ d.addEventListener(ev,function(e){ e.stopPropagation(); }); });
+    d.addEventListener("click",function(e){ e.preventDefault(); e.stopPropagation(); open(); });
+    d.style.height=f.style.height||"";
+    new MutationObserver(function(){ d.style.height=f.style.height||""; }).observe(f,{attributes:true,attributeFilter:["style"]});
     f.style.display="none"; f.parentNode.insertBefore(d,f);
   });
 }); }); }).observe(document.documentElement,{childList:true,subtree:true});
