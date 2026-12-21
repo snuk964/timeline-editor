@@ -232,7 +232,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   .private h3::after{content:" – never published";color:var(--muted);font:400 12px var(--sans)}
   .grid{display:grid;gap:12px}
   .g4{grid-template-columns:repeat(4,minmax(0,1fr))} .g3{grid-template-columns:repeat(3,minmax(0,1fr))} .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #edForm .card{min-width:0} #edForm .grid>*{min-width:0} #edForm .grid:not(.g2):not(.g3):not(.g4){grid-template-columns:minmax(0,1fr)} #edForm select,#edForm input,#edForm textarea{min-width:0;max-width:100%} #edForm .attached span{min-width:0;overflow-wrap:anywhere}
+  #edForm .card{min-width:0} #edForm .grid>*{min-width:0} #edForm .grid:not(.g2):not(.g3):not(.g4){grid-template-columns:minmax(0,1fr)} #edForm select,#edForm input,#edForm textarea{min-width:0;max-width:100%} #edForm input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;box-sizing:border-box} #edForm input[type=date]::-webkit-date-and-time-value{text-align:left} #edForm .attached span{min-width:0;overflow-wrap:anywhere}
   label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
   label input,label select,label textarea{width:100%;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--r-ctl);
     background:var(--field);color:var(--ink);font-size:14px}
@@ -1510,7 +1510,7 @@ $("#spFull").onclick = () => $("#bPreview").click();
 function spShow(){ try{ localStorage.removeItem("cte-side-preview"); } catch(e){} spLayout(); renderEditor(); }
 new ResizeObserver(() => spLayout()).observe($("#editor"));
 $("#pvRefresh").onclick = refreshPreview;
-$("#pvClose").onclick = () => { $("#pv").classList.remove("on", "look"); $("#pvFrame").srcdoc = ""; };
+$("#pvClose").onclick = () => { $("#pv").classList.remove("on", "look"); $("#pvFrame").srcdoc = ""; resetPageScroll(); };
 
 /* ---------- Build dialog ---------- */
 function updateBuildUI(){
@@ -1959,7 +1959,9 @@ function viewMedia(n){
 /* Supplies pdf.js with the built-in standard fonts (PDF_STD_FONTS) instead of fetching them from a server */
 class StdFontData{ constructor(){} async fetch({filename}){ const b = window.PDF_STD_FONTS && window.PDF_STD_FONTS[filename];
   if(!b) throw new Error("Missing PDF font " + filename); const bin = atob(b), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; } }
-function closeView(){ const ov = $("#srcView"); if(ov){ ov.classList.remove("on"); ov.replaceChildren(); } }
+function closeView(){ const ov = $("#srcView"); if(ov){ ov.classList.remove("on"); ov.replaceChildren(); } resetPageScroll(); }
+/* iPadOS draws its top scrim when the page itself is scrolled under the status bar; after a full-screen view closes, make sure it isn't */
+function resetPageScroll(){ requestAnimationFrame(() => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; }); }
 async function pdfPagesInto(bytes, body){
   const box = el("div", {class:"sv-pages"}, el("div", {class:"sv-msg"}, "Loading pages…")); body.append(box);
   try{
@@ -2209,7 +2211,7 @@ function stdFonts(){ try{ return window.PDF_STD_FONTS||(parent!==window&&parent.
 function StdFontData(){}
 StdFontData.prototype.fetch=function(o){ var f=stdFonts(), b=f&&f[o.filename]; if(!b) return Promise.reject(new Error("Missing PDF font "+o.filename));
   var bin=atob(b), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return Promise.resolve(u); };
-function pdfOpts(b){ var o={data:new Uint8Array(b),isEvalSupported:false}; if(IOS&&stdFonts()){ o.useSystemFonts=false; o.StandardFontDataFactory=StdFontData; } return o; }
+function pdfOpts(b){ var o={data:new Uint8Array(b),isEvalSupported:false,ownerDocument:document}; /* fonts go into this page, even when the reader is borrowed from the editor (preview) */ if(IOS&&stdFonts()){ o.useSystemFonts=false; o.StandardFontDataFactory=StdFontData; } return o; }
 function pdfCss(){ if(document.getElementById("tl-pdfp-css")) return; var c=document.createElement("style"); c.id="tl-pdfp-css"; c.textContent=
   ".tl-pdfp{display:block;width:100%;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:#e6e9ee;box-sizing:border-box;padding:8px 0}"+
   ".tl-pdfp .pg{position:relative;margin:0 auto 8px;width:calc(100% - 16px);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}"+
@@ -2983,7 +2985,7 @@ $("#bOpen").onclick = () => $("#fileIn").click();
 if(/^https?:$/.test(location.protocol)){
   $("#bOpenBuilt").style.display = "";
   let bvUrl = null;
-  const closeBuilt = () => { $("#bv").classList.remove("on"); $("#bvFrame").src = "about:blank"; if(bvUrl){ URL.revokeObjectURL(bvUrl); bvUrl = null; } };
+  const closeBuilt = () => { $("#bv").classList.remove("on"); $("#bvFrame").src = "about:blank"; if(bvUrl){ URL.revokeObjectURL(bvUrl); bvUrl = null; } resetPageScroll(); };
   $("#bOpenBuilt").onclick = () => $("#builtIn").click();
   $("#bvClose").onclick = closeBuilt;
   $("#builtIn").onchange = async e => {
