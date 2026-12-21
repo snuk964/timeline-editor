@@ -305,6 +305,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   /* Preview and appearance */
   #pv{position:fixed;inset:0;background:#fff;z-index:40;display:none;flex-direction:column}
   #pv.on{display:flex}
+  #bv{position:fixed;inset:0;background:#fff;z-index:45;display:none;flex-direction:column}
+  #bv.on{display:flex}
+  #bv .bar{display:flex;gap:8px;align-items:center;height:calc(48px + env(safe-area-inset-top));box-sizing:border-box;padding:env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));background:var(--night);color:#fff}
+  #bv .bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  #bv iframe{flex:1;width:100%;border:0}
   #pv .bar{display:flex;gap:8px;align-items:center;height:calc(48px + env(safe-area-inset-top));box-sizing:border-box;padding:env(safe-area-inset-top) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));background:var(--night);color:#fff}
   #pv .bar b{flex:1;font-weight:500}
   #pvFrame{flex:1;border:0;width:100%;min-width:0;height:100%}
@@ -386,6 +391,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <div class="proj"><input id="projName" placeholder="Timeline name (e.g. Harper v. Lakeside Builders)" aria-label="Timeline name"></div>
   <div class="tb">
     <button class="btn" id="bOpen" title="Open an Excel, CSV or timeline JSON file">Open…</button>
+    <button class="btn" id="bOpenBuilt" style="display:none" title="View a timeline page you built (the single-file .html), with its password">Open built…</button>
     <button class="btn" id="bHarvey" title="Paste a chronology table or list from Harvey">Paste from Harvey</button>
     <button class="btn" id="bSave" title="Save everything (including private notes) as a project file">Save project</button>
     <button class="btn" id="bXlsx" title="Export the events to an Excel workbook">Export Excel</button>
@@ -398,6 +404,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <button class="btn hl" id="bBuild">Build page…</button>
   </div>
   <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.json,.zip" hidden>
+  <input type="file" id="builtIn" accept=".html,.htm,text/html" hidden>
   <input type="file" id="mediaIn" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.svg,.pdf,.mp4,.webm,.mp3,.wav,.m4a,.msg,.docx,.txt,.zip" hidden>
 </header>
 
@@ -548,6 +555,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </div></div>
 
 <!-- Preview -->
+<div id="bv" role="dialog" aria-modal="true" aria-label="Built timeline">
+  <div class="bar"><b id="bvName">Built timeline</b>
+    <button class="btn small" id="bvClose" style="background:#fff;color:var(--accent)">Close</button></div>
+  <iframe id="bvFrame" title="Built timeline"></iframe>
+</div>
 <div id="pv">
   <div class="bar"><b>Preview: how the published timeline will look</b>
     <button class="btn small" id="pvLook" style="background:#fff;color:var(--accent)">Appearance</button>
@@ -2232,8 +2244,17 @@ var URLKEY={};
 function cardCss(){ if(document.getElementById("tl-pdfcard-css")) return; var c=document.createElement("style"); c.id="tl-pdfcard-css"; c.textContent=
   ".tl-pdfcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;min-height:220px;touch-action:manipulation;box-sizing:border-box;padding:24px;background:#f3f5f8;border:1px solid #dde2e9;border-radius:10px;cursor:pointer;font-family:Arial,sans-serif;color:#1d2433;text-align:center}"+
   ".tl-pdfcard svg{width:56px;height:56px}.tl-pdfcard b{font-size:15px;max-width:90%;overflow-wrap:anywhere}.tl-pdfcard span{font-size:13px;color:#6b7385}"+
-  ".tl-pdfcard em{font-style:normal;margin-top:4px;padding:8px 16px;border-radius:6px;background:#1f4e79;color:#fff;font-size:14px;font-weight:600}";
+  ".tl-pdfcard em{font-style:normal;margin-top:4px;padding:8px 16px;border-radius:6px;background:#1f4e79;color:#fff;font-size:14px;font-weight:600}"+
+  ".tl-pdfslide .tl-slide-content{display:flex!important;align-items:center}"+
+  ".tl-pdfslide .tl-slide-content .tl-media{float:none!important;flex:0 0 auto}"+
+  ".tl-pdfslide .tl-slide-content .tl-text{display:block!important;flex:1 1 0;min-width:0}"+
+  ".tl-pdfslide .tl-media-item{height:auto!important}"+
+  ".tl-pdfslide .tl-media-content-container{position:relative}"+
+  ".tl-pdfslide .tl-media-content-container .tl-caption,.tl-pdfslide .tl-media-content-container .tl-credit{position:absolute;left:0;right:0;top:100%}";
   document.head.appendChild(c); }
+/* the card takes a fixed share of the slide height, so with the slide's content centered it sits mid-screen on every event */
+function sizeCard(d){ var sl=d.closest(".tl-slide"), h=(sl&&sl.clientHeight)||window.innerHeight*0.6; d.style.height=Math.round(Math.max(220,Math.min(h*0.62,560)))+"px"; }
+if(IOS) window.addEventListener("resize",function(){ [].forEach.call(document.querySelectorAll(".tl-pdfcard"),sizeCard); });
 if(IOS) new MutationObserver(function(ms){ ms.forEach(function(m){ [].forEach.call(m.addedNodes,function(n){
   var fs=n.tagName==="IFRAME"?[n]:(n.querySelectorAll?n.querySelectorAll("iframe"):[]);
   [].forEach.call(fs,function(f){
@@ -2251,8 +2272,7 @@ if(IOS) new MutationObserver(function(ms){ ms.forEach(function(m){ [].forEach.ca
     d.addEventListener("touchend",function(e){ e.stopPropagation(); if(!moved){ e.preventDefault(); open(); } });
     ["pointerdown","pointerup","mousedown","mouseup"].forEach(function(ev){ d.addEventListener(ev,function(e){ e.stopPropagation(); }); });
     d.addEventListener("click",function(e){ e.preventDefault(); e.stopPropagation(); open(); });
-    d.style.height=f.style.height||"";
-    new MutationObserver(function(){ d.style.height=f.style.height||""; }).observe(f,{attributes:true,attributeFilter:["style"]});
+    var sl=f.closest(".tl-slide"); if(sl) sl.classList.add("tl-pdfslide"); sizeCard(d);
     f.style.display="none"; f.parentNode.insertBefore(d,f);
   });
 }); }); }).observe(document.documentElement,{childList:true,subtree:true});
@@ -2959,6 +2979,21 @@ $("#search").addEventListener("input", renderList);
 $("#bAddEvent").onclick = () => addRow("");
 $("#bAddEra").onclick = () => addRow("era");
 $("#bOpen").onclick = () => $("#fileIn").click();
+/* Web (iPad) version only: open a built single-file timeline inside the app, since iPads won't run an .html file from Files */
+if(/^https?:$/.test(location.protocol)){
+  $("#bOpenBuilt").style.display = "";
+  let bvUrl = null;
+  const closeBuilt = () => { $("#bv").classList.remove("on"); $("#bvFrame").src = "about:blank"; if(bvUrl){ URL.revokeObjectURL(bvUrl); bvUrl = null; } };
+  $("#bOpenBuilt").onclick = () => $("#builtIn").click();
+  $("#bvClose").onclick = closeBuilt;
+  $("#builtIn").onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+    if(!/\.html?$/i.test(f.name)){ showAlert("Choose the timeline page you built: the single-file .html.\n\nA website build (.zip with a media folder) needs to be uploaded to a website instead."); return; }
+    if(bvUrl) URL.revokeObjectURL(bvUrl);
+    bvUrl = URL.createObjectURL(new Blob([await f.arrayBuffer()], {type:"text/html"}));
+    $("#bvName").textContent = f.name; $("#bvFrame").src = bvUrl; $("#bv").classList.add("on");
+  };
+}
 $("#fileIn").onchange = e => { const f = e.target.files[0]; if(f) openFile(f); e.target.value = ""; };
 $("#bSave").onclick = saveProject;
 $("#bXlsx").onclick = exportExcel;
