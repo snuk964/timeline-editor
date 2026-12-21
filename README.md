@@ -1,7 +1,7 @@
-# Case Timeline Editor (iPad test)
+# GS CaseArc (iPad test)
 
-The Case Timeline Editor served as an installable web app so it can be added to an iPad home screen and used offline.
+GS CaseArc builds password-protected, interactive case timelines from chronologies, exhibits and Harvey output. This repository serves it as an installable web app so it can be added to an iPad Home Screen and used offline.
 
 Open https://snuk964.github.io/timeline-editor/ in Safari, then Share › Add to Home Screen.
 
-This repository holds only the editor. Never commit case files, exhibits or project files here.
+This repository holds only the app. Never commit case files, exhibits or project files here.
