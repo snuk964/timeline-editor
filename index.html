@@ -1166,7 +1166,7 @@ function renderAll(){ $("#projName").value = state.name; renderList(); renderEdi
 
 /* ---------- Installable app: only when opened from a web address. The portable file (file://) skips this. ---------- */
 if(/^https?:$/.test(location.protocol)){
-  document.head.append(el("link", {rel:"manifest", href:"manifest.webmanifest"}));
+  document.head.append(el("link", {rel:"manifest", href:"manifest.webmanifest?v=e8cfe3045af5"}));
   if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 

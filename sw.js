@@ -23,5 +23,12 @@ self.addEventListener("fetch", e => {
     })());
     return;
   }
-  e.respondWith(caches.match(r, {ignoreSearch: true}).then(hit => hit || fetch(r)));
+  // Icons and install info: fresh when online (so a rename shows up), saved copy when offline.
+  e.respondWith((async () => {
+    try{
+      const res = await fetch(r, {cache: "no-store"});
+      if(res.ok){ const c = await caches.open(CACHE); await c.put(new URL(r.url).pathname.split("/").pop() || "index.html", res.clone()); }
+      return res;
+    }catch(err){ return (await caches.match(r, {ignoreSearch: true})) || Response.error(); }
+  })());
 });
