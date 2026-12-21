@@ -364,6 +364,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     .g4{grid-template-columns:repeat(2,1fr)} .g3,.g2{grid-template-columns:1fr}
     #lookPanel{width:100%;position:absolute;bottom:0;height:50%}
   }
+  /* in-editor source viewer (iPad) */
+  .srcview{position:fixed;inset:0;z-index:85;display:none;flex-direction:column;padding:16px;background:rgba(15,20,30,.82)}
+  .srcview.on{display:flex}
+  .srcview .sv-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-radius:12px 12px 0 0}
+  .srcview .sv-bar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  .srcview .sv-body{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;background:#fff;border-radius:0 0 12px 12px;-webkit-overflow-scrolling:touch}
+  .srcview .sv-body img,.srcview .sv-body video{max-width:100%;max-height:100%;object-fit:contain}
+  .srcview .sv-body iframe{width:100%;height:100%;border:0}
+  .srcview .sv-pages{align-self:stretch;width:100%;overflow:auto;padding:8px 0;background:#E6E9EE;-webkit-overflow-scrolling:touch}
+  .srcview .pg{position:relative;width:calc(100% - 16px);margin:0 auto 8px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .srcview .pg canvas{display:block;width:100%;height:100%}
+  .srcview .pn{position:absolute;right:8px;bottom:4px;font-size:11px;color:#8A93A3}
+  .srcview .sv-msg{padding:24px;text-align:center;color:#6B7385}
 </style>
 </head>
 <body>
@@ -1906,6 +1919,48 @@ const extOf = n => (String(n).match(/\.([a-z0-9]+)$/i) || [,""])[1].toLowerCase(
 const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 const isAttachedRef = v => /^media\//.test(str(v)) && !!state.media[str(v).slice(6)];
 const blobCache = new Map();
+/* iPad/iPhone: a source opened in a new window shows only a PDF's first page (and home-screen apps handle new
+   windows poorly), so there sources open in an in-editor viewer that draws every PDF page with pdf.js */
+const IOS_DEVICE = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function viewMedia(n){
+  const f = state.media[n]; if(!f) return;
+  const url = mediaUrl(n).split("#")[0];
+  if(!IOS_DEVICE){ window.open(url, "_blank"); return; }
+  let ov = $("#srcView");
+  if(!ov){ ov = el("div", {id:"srcView", class:"srcview", role:"dialog", "aria-modal":"true"}); document.body.append(ov);
+    ov.addEventListener("click", e => { if(e.target === ov) closeView(); }); }
+  const body = el("div", {class:"sv-body"});
+  ov.replaceChildren(el("div", {class:"sv-bar"}, el("b", {}, n), el("button", {class:"btn small", onclick:closeView}, "Close")), body);
+  const ext = extOf(n), t = f.type || "";
+  if(/^image\//.test(t)) body.append(el("img", {src:url, alt:n}));
+  else if(/^video\//.test(t)) body.append(el("video", {src:url, controls:""}));
+  else if(/^audio\//.test(t)) body.append(el("audio", {src:url, controls:""}));
+  else if(ext === "pdf" || /pdf/.test(t)) pdfPagesInto(f.bytes, body);
+  else if(t === "text/html"){ const fr = el("iframe", {sandbox:""}); fr.srcdoc = new TextDecoder().decode(f.bytes); body.append(fr); }
+  else body.append(el("iframe", {src:url}));
+  ov.classList.add("on");
+}
+function closeView(){ const ov = $("#srcView"); if(ov){ ov.classList.remove("on"); ov.replaceChildren(); } }
+async function pdfPagesInto(bytes, body){
+  const box = el("div", {class:"sv-pages"}, el("div", {class:"sv-msg"}, "Loading pages…")); body.append(box);
+  try{
+    const lib = window.pdfjsLib; if(!lib) throw new Error("PDF renderer not available");
+    const doc = await lib.getDocument({data:bytes.slice(), isEvalSupported:false}).promise;
+    box.replaceChildren();
+    const draw = async pg => {
+      const page = await doc.getPage(+pg.dataset.n), w = pg.clientWidth || 600, v1 = page.getViewport({scale:1});
+      const vp = page.getViewport({scale: w * Math.min(2, devicePixelRatio || 1) / v1.width});
+      const cv = el("canvas"); cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height);
+      await page.render({canvasContext:cv.getContext("2d"), viewport:vp}).promise; pg.prepend(cv);
+    };
+    const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting){ io.unobserve(e.target); draw(e.target); } }), {root:box, rootMargin:"600px 0px"});
+    for(let i = 1; i <= doc.numPages; i++){
+      const v = (await doc.getPage(i)).getViewport({scale:1});
+      const pg = el("div", {class:"pg", "data-n":i}, el("span", {class:"pn"}, i + " / " + doc.numPages));
+      pg.style.aspectRatio = v.width + " / " + v.height; box.append(pg); io.observe(pg);
+    }
+  } catch(e){ console.error(e); box.replaceChildren(el("div", {class:"sv-msg"}, "This PDF couldn\u2019t be shown.")); }
+}
 function mediaUrl(name){
   if(!blobCache.has(name)){ const f = state.media[name]; blobCache.set(name, URL.createObjectURL(new Blob([f.bytes], {type:f.type}))); }
   return blobCache.get(name) + "#media." + extOf(name);
@@ -1989,7 +2044,7 @@ function renderMediaLib(){
     box.append(el("div", {class:"mrow"},
       el("div", {class:"mn"}, el("div", {class:"t", text:n}),
         el("div", {class:"s", text:`${fmtSize(f.bytes.length)}${f.from ? ", converted from " + f.from : ""}, ${used.length ? "used by " + used.map(r => str(r.headline) || "untitled").join(", ") : "not used yet"}`})),
-      el("button", {class:"btn small", onclick:() => window.open(mediaUrl(n).split("#")[0], "_blank")}, "View"),
+      el("button", {class:"btn small", onclick:() => viewMedia(n)}, "View"),
       el("button", {class:"btn small danger", onclick:() => removeMedia(n)}, "Remove")));
   }
   box.append(el("div", {class:"hint", text:`${names.length} file${names.length === 1 ? "" : "s"}, ${fmtSize(total)} total.`}));
@@ -2865,6 +2920,7 @@ document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.close
 document.querySelectorAll(".modal").forEach(m => m.addEventListener("mousedown", e => { if(e.target !== m) return; if(m.id === "mAsk") $("#askNo").click(); else m.classList.remove("on"); }));
 document.addEventListener("keydown", e => {
   if(e.key === "Escape" && $("#mAsk").classList.contains("on")){ $("#askNo").click(); return; }
+  if(e.key === "Escape" && $("#srcView.on")){ closeView(); return; }
   if(e.key === "Escape"){ document.querySelectorAll(".modal.on").forEach(m => m.classList.remove("on")); }
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){ e.preventDefault(); saveProject(); }
 });
