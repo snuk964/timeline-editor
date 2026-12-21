@@ -1213,7 +1213,7 @@ function shareSave(file){
   $("#askMsg").textContent = `${file.name} is ready.\n\nTap Save, then choose Save to Files.`;
   yes.textContent = "Save"; yes.classList.remove("danger"); no.style.display = "";
   const done = () => { m.classList.remove("on"); yes.onclick = no.onclick = null; };
-  yes.onclick = () => { navigator.share({files:[file]}).catch(() => {}); done(); };
+  yes.onclick = () => { navigator.share({files:[file]}).catch(() => {}).finally(resetPageScroll); done(); };
   no.onclick = done; m.classList.add("on"); yes.focus();
 }
 function download(name, data, type){
@@ -1962,6 +1962,11 @@ class StdFontData{ constructor(){} async fetch({filename}){ const b = window.PDF
 function closeView(){ const ov = $("#srcView"); if(ov){ ov.classList.remove("on"); ov.replaceChildren(); } resetPageScroll(); }
 /* iPadOS draws its top scrim when the page itself is scrolled under the status bar; after a full-screen view closes, make sure it isn't */
 function resetPageScroll(){ requestAnimationFrame(() => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; }); }
+/* also after any dialog closes, and when the app comes back from an iPad sheet (Save to Files, file picker) */
+new MutationObserver(ms => { if(ms.some(m => m.oldValue && /\bon\b/.test(m.oldValue) && !m.target.classList.contains("on"))) resetPageScroll(); })
+  .observe(document.body, {subtree:true, attributes:true, attributeFilter:["class"], attributeOldValue:true});
+addEventListener("focus", resetPageScroll); addEventListener("pageshow", resetPageScroll);
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") resetPageScroll(); });
 async function pdfPagesInto(bytes, body){
   const box = el("div", {class:"sv-pages"}, el("div", {class:"sv-msg"}, "Loading pages…")); body.append(box);
   try{

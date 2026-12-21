@@ -1,6 +1,6 @@
 // Case Timeline Editor offline cache. When online, the editor page is fetched fresh on every launch;
 // offline, the last saved copy is used.
-const CACHE = "cte-8dec6d667fcd";
+const CACHE = "cte-54d75640a707";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys()
