@@ -1306,6 +1306,7 @@ function tlOptions(offline){
   const s = state.settings, o = {hash_bookmark:false, timenav_position:s.navPos || "bottom", start_at_end:!!s.startAtEnd};
   if(str(s.zoom) !== "" && !Number.isNaN(+s.zoom)) o.initial_zoom = +s.zoom;
   if(str(s.navHeight) !== "" && +s.navHeight >= 10) o.timenav_height_percentage = +s.navHeight;
+  o.timenav_mobile_height_percentage = o.timenav_height_percentage || 25;   // TimelineJS gives touch devices 40% by default; use the laptop size
   if(offline){
     o.font = null;                                          // no web fonts needed offline
     o.script_path = "https://offline.invalid/js/";         // never fetched
